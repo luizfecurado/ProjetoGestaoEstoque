@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Script de teste para demonstrar o funcionamento da API de Gestão de Estoque
-Execute este script após iniciar a API com: uvicorn main:app --reload
+Execute este script após iniciar a API com: uvicorn backend.main:app --reload
 """
 
 import requests
@@ -198,7 +198,7 @@ def main():
             return
     except requests.exceptions.ConnectionError:
         print("❌ Não foi possível conectar à API. Certifique-se de que ela está rodando em http://localhost:8000")
-        print("   Execute: uvicorn main:app --reload")
+        print("   Execute: uvicorn backend.main:app --reload")
         return
     
     print()
@@ -216,4 +216,4 @@ def main():
     print("   - ReDoc: http://localhost:8000/redoc")
 
 if __name__ == "__main__":
-    main() 
+    main()

@@ -19,8 +19,8 @@ if pg:
 else:
     os.environ["DATABASE_URL"] = "sqlite:///" + temp.name + "/test.db"
 
-from main import app
-from database import engine
+from backend.main import app
+from backend.database import engine
 
 client = TestClient(app)
 

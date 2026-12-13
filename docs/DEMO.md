@@ -5,10 +5,10 @@
 ### 1. Iniciar a API
 ```bash
 # Ativar ambiente virtual
-source venv/bin/activate
+source .venv/bin/activate
 
 # Iniciar a API
-uvicorn main:app --reload --host 0.0.0.0 --port 8000
+uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
 ### 2. Acessar a Documentação
@@ -191,19 +191,19 @@ curl -X DELETE "http://localhost:8000/pedidos/1"
 }
 ```
 
-## 🧪 Testes Automatizados
+## Verificações manuais
 
-Execute os testes para verificar todas as funcionalidades:
+A partir da raiz, instale as dependências de desenvolvimento e use uma base descartável. Estes scripts criam registros. Para os testes isolados, execute `python -m pytest -q`.
 
 ```bash
 # Teste completo
-python test_api.py
+python -m scripts.diagnostics.test_api
 
 # Teste simples
-python simple_test.py
+python -m scripts.diagnostics.simple_test
 
 # Teste direto (sem API)
-python debug_test.py
+python -m scripts.diagnostics.debug_test
 ```
 
 ## 📊 Funcionalidades Implementadas
@@ -235,4 +235,4 @@ python debug_test.py
 ✅ **Documentação**
 - Swagger UI automática
 - ReDoc automática
-- Exemplos de uso 
+- Exemplos de uso

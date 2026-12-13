@@ -1,4 +1,5 @@
 #!/bin/bash
+cd "$(dirname "$0")/../.." || exit 1
 
 # Script de Deploy para Sistema de Gestão de Estoque
 # Este script automatiza o processo de deploy da aplicação
@@ -39,7 +40,7 @@ check_docker() {
         exit 1
     fi
     
-    if ! command -v docker-compose &> /dev/null; then
+    if ! docker compose version &> /dev/null; then
         print_error "Docker Compose não está instalado. Por favor, instale o Docker Compose primeiro."
         exit 1
     fi
@@ -52,13 +53,13 @@ check_env_file() {
     print_step "Verificando arquivo de configuração..."
     if [ ! -f .env ]; then
         print_warning "Arquivo .env não encontrado. Criando a partir do exemplo..."
-        if [ -f env.example ]; then
-            cp env.example .env
+        if [ -f .env.example ]; then
+            cp .env.example .env
             print_message "Arquivo .env criado a partir do exemplo."
             print_warning "Por favor, edite o arquivo .env com suas configurações antes de continuar."
             read -p "Pressione Enter para continuar após editar o .env..."
         else
-            print_error "Arquivo env.example não encontrado!"
+            print_error "Arquivo .env.example não encontrado!"
             exit 1
         fi
     else
@@ -69,24 +70,24 @@ check_env_file() {
 # Parar containers existentes
 stop_containers() {
     print_step "Parando containers existentes..."
-    docker-compose down --remove-orphans || true
+    docker compose down --remove-orphans || true
     print_message "Containers parados!"
 }
 
 # Construir e iniciar containers
 build_and_start() {
     print_step "Construindo e iniciando containers..."
-    docker-compose up --build -d
+    docker compose up --build -d
     
     print_message "Aguardando serviços iniciarem..."
     sleep 10
     
     # Verificar se os containers estão rodando
-    if docker-compose ps | grep -q "Up"; then
+    if docker compose ps | grep -q "Up"; then
         print_message "Containers iniciados com sucesso!"
     else
         print_error "Erro ao iniciar containers!"
-        docker-compose logs
+        docker compose logs
         exit 1
     fi
 }
@@ -99,7 +100,7 @@ check_health() {
     print_message "Aguardando PostgreSQL..."
     timeout=60
     while [ $timeout -gt 0 ]; do
-        if docker-compose exec -T postgres pg_isready -U postgres > /dev/null 2>&1; then
+        if docker compose exec -T postgres pg_isready -U postgres > /dev/null 2>&1; then
             print_message "PostgreSQL está pronto!"
             break
         fi
@@ -141,10 +142,10 @@ show_info() {
     echo "🗄️  Banco PostgreSQL: localhost:5432"
     echo ""
     echo "📋 Comandos úteis:"
-    echo "  - Ver logs: docker-compose logs -f"
-    echo "  - Parar: docker-compose down"
-    echo "  - Reiniciar: docker-compose restart"
-    echo "  - Backup DB: docker-compose exec postgres pg_dump -U postgres gestao_estoque > backup.sql"
+    echo "  - Ver logs: docker compose logs -f"
+    echo "  - Parar: docker compose down"
+    echo "  - Reiniciar: docker compose restart"
+    echo "  - Backup DB: docker compose exec postgres pg_dump -U postgres gestao_estoque > backup.sql"
     echo ""
 }
 
@@ -164,4 +165,4 @@ main() {
 }
 
 # Executar função principal
-main "$@" 
+main "$@"

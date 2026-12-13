@@ -3,10 +3,10 @@
 Script de debug para testar a funcionalidade da API diretamente
 """
 
-from database import SessionLocal, engine
-import models
-import schemas
-import crud
+from backend.database import SessionLocal, engine
+from backend import models
+from backend import schemas
+from backend import crud
 
 # Criar tabelas
 models.Base.metadata.create_all(bind=engine)
@@ -38,6 +38,7 @@ try:
         ]
     )
     
+    db.rollback()  # Encerra a leitura iniciada por refresh antes da reserva.
     pedido = crud.PedidoCRUD.criar_pedido(db=db, pedido=pedido_data)
     print(f"   ✅ Pedido criado: ID {pedido.id} - Cliente: {pedido.cliente}")
     print(f"      Valor total: R$ {pedido.valorTotalPedido:.2f}")
@@ -56,4 +57,4 @@ except Exception as e:
     traceback.print_exc()
 
 finally:
-    db.close() 
+    db.close()

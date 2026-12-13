@@ -3,8 +3,8 @@ from collections import Counter
 from decimal import Decimal
 from sqlalchemy.orm import selectinload
 from typing import List, Optional
-import models
-import schemas
+from backend import models
+from backend import schemas
 from fastapi import HTTPException
 
 # Operações CRUD para Produtos

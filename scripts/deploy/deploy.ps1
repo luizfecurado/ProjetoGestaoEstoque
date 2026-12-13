@@ -45,7 +45,7 @@ function Test-Docker {
     }
     
     try {
-        $composeVersion = docker-compose --version
+        $composeVersion = docker compose version
         Write-Info "Docker Compose encontrado: $composeVersion"
     }
     catch {
@@ -62,9 +62,9 @@ function Test-EnvFile {
     if (-not (Test-Path ".env")) {
         Write-Warning "Arquivo .env não encontrado"
         
-        if (Test-Path "env.example") {
+        if (Test-Path ".env.example") {
             Write-Info "Criando .env a partir do exemplo..."
-            Copy-Item "env.example" ".env"
+            Copy-Item ".env.example" ".env"
             Write-Warning "Por favor, edite o arquivo .env com suas configurações"
             
             if (-not $Force) {
@@ -75,7 +75,7 @@ function Test-EnvFile {
             }
         }
         else {
-            Write-Error "Arquivo env.example não encontrado!"
+            Write-Error "Arquivo .env.example não encontrado!"
             exit 1
         }
     }
@@ -89,7 +89,7 @@ function Stop-Containers {
     Write-Step "Parando containers existentes..."
     
     try {
-        docker-compose down --remove-orphans
+        docker compose down --remove-orphans
         Write-Info "Containers parados"
     }
     catch {
@@ -102,26 +102,26 @@ function Start-Containers {
     Write-Step "Construindo e iniciando containers..."
     
     try {
-        docker-compose up --build -d
+        docker compose up --build -d
         Write-Info "Containers iniciados"
         
         Write-Info "Aguardando serviços iniciarem..."
         Start-Sleep -Seconds 10
         
         # Verificar se containers estão rodando
-        $containers = docker-compose ps --format "table {{.Name}}\t{{.Status}}"
+        $containers = docker compose ps --format "table {{.Name}}\t{{.Status}}"
         if ($containers -match "Up") {
             Write-Info "Todos os containers estão rodando"
         }
         else {
             Write-Error "Alguns containers não iniciaram corretamente"
-            docker-compose logs
+            docker compose logs
             exit 1
         }
     }
     catch {
         Write-Error "Erro ao iniciar containers: $_"
-        docker-compose logs
+        docker compose logs
         exit 1
     }
 }
@@ -137,7 +137,7 @@ function Test-Services {
     
     while ($timeout -gt 0 -and -not $postgresReady) {
         try {
-            docker-compose exec -T postgres pg_isready -U postgres | Out-Null
+            docker compose exec -T postgres pg_isready -U postgres | Out-Null
             if ($LASTEXITCODE -eq 0) {
                 $postgresReady = $true
                 Write-Info "PostgreSQL está pronto"
@@ -198,10 +198,10 @@ function Show-FinalInfo {
     Write-Host "Banco PostgreSQL: localhost:5432" -ForegroundColor White
     Write-Host ""
     Write-Host "Comandos úteis:" -ForegroundColor Yellow
-    Write-Host "  - Ver logs: docker-compose logs -f" -ForegroundColor Gray
-    Write-Host "  - Parar: docker-compose down" -ForegroundColor Gray
-    Write-Host "  - Reiniciar: docker-compose restart" -ForegroundColor Gray
-    Write-Host "  - Backup DB: docker-compose exec postgres pg_dump -U postgres gestao_estoque > backup.sql" -ForegroundColor Gray
+    Write-Host "  - Ver logs: docker compose logs -f" -ForegroundColor Gray
+    Write-Host "  - Parar: docker compose down" -ForegroundColor Gray
+    Write-Host "  - Reiniciar: docker compose restart" -ForegroundColor Gray
+    Write-Host "  - Backup DB: docker compose exec postgres pg_dump -U postgres gestao_estoque > backup.sql" -ForegroundColor Gray
     Write-Host ""
 }
 
@@ -214,7 +214,7 @@ function Invoke-Migration {
         if ($response -eq 's') {
             Write-Info "Executando migração de dados..."
             try {
-                python migrate_sqlite_to_postgres.py
+                python -m scripts.migrate_sqlite_to_postgres
                 Write-Info "Migração concluída"
             }
             catch {
@@ -243,5 +243,5 @@ function Main {
     Show-FinalInfo
 }
 
-# Executar função principal
-Main 
+Push-Location -LiteralPath (Join-Path $PSScriptRoot "../..")
+try { Main } finally { Pop-Location }

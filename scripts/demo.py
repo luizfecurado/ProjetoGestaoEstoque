@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 def run():
-    path = Path(__file__).resolve().with_name("demo.db")
+    path = Path(__file__).resolve().parents[1] / "demo.db"
     if not path.exists():
         # Reserva um arquivo novo. Nunca roda a carga no banco configurado no .env.
         path.touch(exist_ok=False)
@@ -14,9 +14,9 @@ def run():
         novo = False
     os.environ["DATABASE_URL"] = "sqlite:///" + path.as_posix()
     import uvicorn
-    from main import app
-    from database import SessionLocal
-    from models import Produto, Pedido, ItemPedido
+    from backend.main import app
+    from backend.database import SessionLocal
+    from backend.models import Produto, Pedido, ItemPedido
 
     if novo:
         catalogo = [

@@ -8,7 +8,7 @@ import sqlite3
 import psycopg2
 import os
 from datetime import datetime
-from config import settings
+from backend.config import settings
 
 def conectar_sqlite():
     """Conecta ao banco SQLite"""
@@ -213,4 +213,4 @@ def main():
         print("\n🔒 Conexões fechadas")
 
 if __name__ == "__main__":
-    main() 
+    main()

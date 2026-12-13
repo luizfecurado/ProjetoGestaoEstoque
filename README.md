@@ -4,7 +4,7 @@
 
 Painel de vendas e reposição com uma API em **Python, FastAPI e SQLAlchemy**. O sistema reserva produtos ao registrar um pedido, recalcula a diferença na edição e devolve as unidades ao cancelar. O painel mostra o valor do estoque, a evolução dos pedidos e os itens que precisam de reposição.
 
-![Prévia ilustrada do painel com dados fictícios](painel.svg)
+![Prévia ilustrada do painel com dados fictícios](docs/assets/painel.svg)
 
 ## Experimente com dados fictícios
 
@@ -19,8 +19,8 @@ python -m venv .venv
 No PowerShell, execute `.\.venv\Scripts\Activate.ps1`. No Linux ou macOS, use `source .venv/bin/activate`.
 
 ```bash
-python -m pip install -r requirements.txt
-python demo.py
+python -m pip install -r backend/requirements.txt
+python -m scripts.demo
 ```
 
 Abra o [painel local](http://127.0.0.1:8000/painel/) ou a [documentação interativa da API](http://127.0.0.1:8000/docs).
@@ -47,7 +47,7 @@ O valor do estoque é a soma de quantidade disponível × preço de venda atual.
 
 ## PostgreSQL e Docker Compose
 
-Para testar a pilha completa, configure `POSTGRES_USER`, `POSTGRES_PASSWORD` e `POSTGRES_DB` no seu `.env` local. Consulte [env.example](env.example). O Compose inicia uma base independente da demonstração.
+Para testar a pilha completa, configure `POSTGRES_USER`, `POSTGRES_PASSWORD` e `POSTGRES_DB` no seu `.env` local. Consulte [.env.example](.env.example). O Compose inicia uma base independente da demonstração.
 
 ```bash
 docker compose up --build -d
@@ -60,18 +60,27 @@ Acesse [Nginx](http://localhost/), [Swagger](http://localhost:8000/docs) ou [sa�
 ## Testes de integração
 
 ```bash
-python -m pip install -r requirements-dev.txt
+python -m pip install -r backend/requirements-dev.txt
 python -m pytest -q
 ```
 
 A suíte usa SQLite temporário por padrão. O fluxo do GitHub Actions também executa os testes no PostgreSQL com um schema exclusivo. Para reproduzir essa etapa localmente, defina `TEST_POSTGRES_URL` com uma URL PostgreSQL sem parâmetros, em uma base de testes com permissão de criar schemas.
 
-## Estrutura e limites
+## Mapa do repositório
 
-- [API](main.py) e [validação](schemas.py)
-- [Transações de estoque](crud.py) e [modelos](models.py)
-- [Interface em HTML, CSS e JavaScript](frontend)
-- [Cenários de integração](tests/test_estoque.py)
+| Pasta | Conteúdo |
+| --- | --- |
+| [backend](backend/) | [Rotas FastAPI](backend/main.py), [regras de estoque](backend/crud.py), modelos, validação e dependências |
+| [frontend](frontend/) | Painel em HTML, CSS e JavaScript |
+| [infra](infra/) | Dockerfile da API, configuração do Nginx e inicialização do PostgreSQL |
+| [scripts](scripts/) | [Demonstração](scripts/demo.py), migração, implantação e diagnósticos manuais |
+| [tests](tests/) | [Testes de integração e concorrência](tests/test_estoque.py) |
+| [docs](docs/) | [Exemplos da API](docs/DEMO.md), [modelagem](docs/MODELAGEM_DADOS.md), [diagrama](docs/DIAGRAMA_MODELAGEM.md) e imagens |
+| [.github/workflows](.github/workflows/) | Testes automáticos no GitHub Actions |
+
+Execute os comandos Python na raiz do repositório. Para subir apenas a API com o banco definido em `.env`, use `python -m uvicorn backend.main:app --reload`.
+
+## Limites de uso
 
 Este é um projeto para estudo e demonstração local. A API não exige autenticação. Use dados fictícios e mantenha o serviço em rede local. Para uso financeiro em produção, a persistência atual em ponto flutuante precisaria de uma migração para valores decimais de precisão fixa.
 

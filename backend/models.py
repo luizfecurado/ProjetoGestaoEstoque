@@ -1,7 +1,7 @@
 from sqlalchemy import Column, Integer, String, Float, DateTime, ForeignKey, Text
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
-from database import Base
+from backend.database import Base
 
 class Produto(Base):
     __tablename__ = "produtos"
@@ -39,4 +39,4 @@ class ItemPedido(Base):
     
     # Relacionamentos
     pedido = relationship("Pedido", back_populates="itens")
-    produto = relationship("Produto", back_populates="itens_pedido", lazy="joined") 
+    produto = relationship("Produto", back_populates="itens_pedido", lazy="joined")

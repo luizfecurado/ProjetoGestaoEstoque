@@ -69,8 +69,7 @@ README.md
 docs/
 
 # Scripts de desenvolvimento
-deploy.sh
-migrate_sqlite_to_postgres.py
+scripts/
 
 # Arquivos de teste
 test_*.py
@@ -78,5 +77,5 @@ test_*.py
 tests/
 
 # Arquivos de exemplo
-env.example
+.env.example
 .env

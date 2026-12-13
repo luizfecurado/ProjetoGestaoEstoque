@@ -1,7 +1,7 @@
 from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base
 from sqlalchemy.orm import sessionmaker
-from config import settings
+from backend.config import settings
 
 # Configuração do banco de dados PostgreSQL
 SQLALCHEMY_DATABASE_URL = settings.DATABASE_URL

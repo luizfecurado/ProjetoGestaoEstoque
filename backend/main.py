@@ -4,11 +4,11 @@ from fastapi import FastAPI, Depends, HTTPException, status, Query
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from typing import List
-import models
-import schemas
-import crud
-from database import engine, get_db, create_tables, test_database_connection
-from config import settings
+from backend import models
+from backend import schemas
+from backend import crud
+from backend.database import engine, get_db, create_tables, test_database_connection
+from backend.config import settings
 
 # Criar tabelas no banco de dados
 create_tables()
@@ -194,7 +194,7 @@ def status_api():
     }
 
 # Mesma interface no Uvicorn local e no Nginx do Docker.
-app.mount("/painel", StaticFiles(directory=Path(__file__).parent / "frontend", html=True), name="painel")
+app.mount("/painel", StaticFiles(directory=Path(__file__).resolve().parents[1] / "frontend", html=True), name="painel")
 
 if __name__ == "__main__":
     import uvicorn

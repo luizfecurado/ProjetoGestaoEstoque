@@ -22,8 +22,8 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
-          cache-dependency-path: 'requirements*.txt'
-      - run: python -m pip install -r requirements-dev.txt
+          cache-dependency-path: 'backend/requirements*.txt'
+      - run: python -m pip install -r backend/requirements-dev.txt
       - run: node --check frontend/script.js
       - name: SQLite
         run: python -m pytest -q
@@ -31,3 +31,20 @@ jobs:
         env:
           TEST_POSTGRES_URL: postgresql://postgres:local_ci@127.0.0.1:5432/postgres
         run: python -m pytest -q
+
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validar caminhos e iniciar os serviços
+        run: |
+          docker compose config --quiet
+          docker compose up -d --build
+      - name: Verificar painel, proxy e banco
+        run: |
+          curl -fsS --retry 12 --retry-all-errors --retry-delay 3 http://127.0.0.1/api/ | grep -q '"database":"online"'
+          curl -fsS http://127.0.0.1/ | grep -q 'script.js'
+          curl -fsS http://127.0.0.1:8000/painel/ | grep -q 'style.css'
+      - if: always()
+        run: docker compose down

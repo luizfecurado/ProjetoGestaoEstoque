@@ -1,4 +1,5 @@
 @echo off
+cd /d "%~dp0..\.." || exit /b 1
 chcp 65001 >nul
 echo ==========================================
 echo   Sistema de Gestao de Estoque - Deploy
@@ -16,7 +17,7 @@ if %errorlevel% neq 0 (
 )
 echo [INFO] Docker encontrado
 
-docker-compose --version >nul 2>&1
+docker compose version >nul 2>&1
 if %errorlevel% neq 0 (
     echo [ERROR] Docker Compose não está instalado
     echo Por favor, instale o Docker Compose
@@ -29,14 +30,14 @@ REM Verificar arquivo .env
 echo [STEP] Verificando arquivo de configuração...
 if not exist ".env" (
     echo [WARNING] Arquivo .env não encontrado
-    if exist "env.example" (
+    if exist ".env.example" (
         echo [INFO] Criando .env a partir do exemplo...
-        copy "env.example" ".env" >nul
+        copy ".env.example" ".env" >nul
         echo [WARNING] Por favor, edite o arquivo .env com suas configurações
         echo Pressione qualquer tecla para continuar após editar o .env...
         pause
     ) else (
-        echo [ERROR] Arquivo env.example não encontrado!
+        echo [ERROR] Arquivo .env.example não encontrado!
         pause
         exit /b 1
     )
@@ -46,15 +47,15 @@ if not exist ".env" (
 
 REM Parar containers existentes
 echo [STEP] Parando containers existentes...
-docker-compose down --remove-orphans >nul 2>&1
+docker compose down --remove-orphans >nul 2>&1
 echo [INFO] Containers parados
 
 REM Construir e iniciar containers
 echo [STEP] Construindo e iniciando containers...
-docker-compose up --build -d
+docker compose up --build -d
 if %errorlevel% neq 0 (
     echo [ERROR] Erro ao iniciar containers
-    docker-compose logs
+    docker compose logs
     pause
     exit /b 1
 )
@@ -64,10 +65,10 @@ echo [INFO] Aguardando serviços iniciarem...
 timeout /t 10 /nobreak >nul
 
 REM Verificar se containers estão rodando
-docker-compose ps | findstr "Up" >nul
+docker compose ps | findstr "Up" >nul
 if %errorlevel% neq 0 (
     echo [ERROR] Alguns containers não iniciaram corretamente
-    docker-compose logs
+    docker compose logs
     pause
     exit /b 1
 )
@@ -80,7 +81,7 @@ REM Aguardar PostgreSQL
 echo [INFO] Aguardando PostgreSQL...
 set timeout=60
 :wait_postgres
-docker-compose exec -T postgres pg_isready -U postgres >nul 2>&1
+docker compose exec -T postgres pg_isready -U postgres >nul 2>&1
 if %errorlevel% equ 0 (
     echo [INFO] PostgreSQL está pronto
     goto check_api
@@ -125,10 +126,10 @@ echo API Direta: http://localhost:8000
 echo Banco PostgreSQL: localhost:5432
 echo.
 echo Comandos úteis:
-echo   - Ver logs: docker-compose logs -f
-echo   - Parar: docker-compose down
-echo   - Reiniciar: docker-compose restart
-echo   - Backup DB: docker-compose exec postgres pg_dump -U postgres gestao_estoque ^> backup.sql
+echo   - Ver logs: docker compose logs -f
+echo   - Parar: docker compose down
+echo   - Reiniciar: docker compose restart
+echo   - Backup DB: docker compose exec postgres pg_dump -U postgres gestao_estoque ^> backup.sql
 echo.
 
 REM Verificar se há arquivo SQLite para migração
@@ -137,7 +138,7 @@ if exist "estoque.db" (
     set /p response="Digite 's' para migrar ou Enter para pular: "
     if /i "%response%"=="s" (
         echo [INFO] Executando migração de dados...
-        python migrate_sqlite_to_postgres.py
+        python -m scripts.migrate_sqlite_to_postgres
         if %errorlevel% equ 0 (
             echo [INFO] Migração concluída
         ) else (
@@ -148,4 +149,4 @@ if exist "estoque.db" (
 
 echo.
 echo Pressione qualquer tecla para sair...
-pause >nul 
+pause >nul
