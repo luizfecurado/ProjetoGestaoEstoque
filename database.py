@@ -1,5 +1,5 @@
 from sqlalchemy import create_engine
-from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.orm import declarative_base
 from sqlalchemy.orm import sessionmaker
 from config import settings
 
@@ -36,8 +36,8 @@ def create_tables():
 def test_database_connection():
     try:
         with engine.connect() as connection:
-            connection.execute("SELECT 1")
+            connection.exec_driver_sql("SELECT 1")
         return True
     except Exception as e:
         print(f"Erro na conexão com o banco: {e}")
-        return False 
+        return False

@@ -1,288 +1,80 @@
-# Sistema de Gestão de Estoque
+# Gestão de estoque e pedidos
 
-Sistema completo de gestão de estoque com API REST, interface web moderna e banco de dados PostgreSQL.
+[![Testes em SQLite e PostgreSQL](https://github.com/luizfecurado/ProjetoGestaoEstoque/actions/workflows/testes.yml/badge.svg)](https://github.com/luizfecurado/ProjetoGestaoEstoque/actions/workflows/testes.yml)
 
-## 🚀 Características
+Painel de vendas e reposição com uma API em **Python, FastAPI e SQLAlchemy**. O sistema reserva produtos ao registrar um pedido, recalcula a diferença na edição e devolve as unidades ao cancelar. O painel mostra o valor do estoque, a evolução dos pedidos e os itens que precisam de reposição.
 
-- **API REST** com FastAPI
-- **Interface Web** responsiva e moderna
-- **Banco PostgreSQL** para produção
-- **Docker** para deploy simplificado
-- **Gestão completa** de produtos e pedidos
-- **Controle automático** de estoque
-- **Documentação automática** da API
+![Prévia ilustrada do painel com dados fictícios](painel.svg)
 
-## 📋 Pré-requisitos
+## Experimente com dados fictícios
 
-- Docker e Docker Compose
-- Git
-
-## 🛠️ Instalação e Deploy
-
-### Opção 1: Deploy Automatizado (Recomendado)
-
-1. **Clone o repositório:**
-```bash
-git clone <url-do-repositorio>
-cd API-GestaoEstoque
-```
-
-2. **Execute o script de deploy:**
-```bash
-chmod +x deploy.sh
-./deploy.sh
-```
-
-O script irá:
-- Verificar se o Docker está instalado
-- Criar arquivo de configuração (.env) se necessário
-- Construir e iniciar todos os containers
-- Verificar se os serviços estão funcionando
-- Mostrar as URLs de acesso
-
-### Opção 2: Deploy Manual
-
-1. **Configure as variáveis de ambiente:**
-```bash
-cp env.example .env
-# Edite o arquivo .env com suas configurações
-```
-
-2. **Inicie os serviços:**
-```bash
-docker-compose up --build -d
-```
-
-3. **Verifique se está funcionando:**
-```bash
-docker-compose ps
-```
-
-## 🌐 Acessos
-
-Após o deploy, você pode acessar:
-
-- **Interface Web**: http://localhost
-- **Documentação API**: http://localhost/docs
-- **API Direta**: http://localhost:8000
-- **Banco PostgreSQL**: localhost:5432
-
-## 📊 Funcionalidades
-
-### Dashboard
-- Visão geral do sistema
-- Estatísticas em tempo real
-- Produtos em baixo estoque
-- Últimos pedidos
-
-### Gestão de Produtos
-- Cadastrar novos produtos
-- Editar produtos existentes
-- Excluir produtos
-- Controle de preços e estoque
-
-### Gestão de Pedidos
-- Criar novos pedidos
-- Selecionar produtos e quantidades
-- Cálculo automático de valores
-- Atualização automática do estoque
-
-### Controle de Estoque
-- Monitoramento em tempo real
-- Alertas de baixo estoque
-- Ajuste manual de quantidades
-- Valor total do estoque
-
-## 🗄️ Estrutura do Banco
-
-### Tabelas Principais
-
-**produtos**
-- id (PK)
-- nome
-- descricao
-- preco
-- quantidade_estoque
-
-**pedidos**
-- id (PK)
-- cliente
-- valorTotalPedido
-- dataPedido
-
-**itens_pedido**
-- id (PK)
-- pedido_id (FK)
-- produto_id (FK)
-- nome_produto
-- quantidade
-- preco_unitario
-- valor_total_item
-
-## 🔧 Comandos Úteis
-
-### Docker
-```bash
-# Ver logs em tempo real
-docker-compose logs -f
-
-# Parar todos os serviços
-docker-compose down
-
-# Reiniciar serviços
-docker-compose restart
-
-# Reconstruir containers
-docker-compose up --build -d
-```
-
-### Banco de Dados
-```bash
-# Backup do banco
-docker-compose exec postgres pg_dump -U postgres gestao_estoque > backup.sql
-
-# Restaurar backup
-docker-compose exec -T postgres psql -U postgres gestao_estoque < backup.sql
-
-# Acessar banco via psql
-docker-compose exec postgres psql -U postgres gestao_estoque
-```
-
-### Desenvolvimento
-```bash
-# Instalar dependências localmente
-pip install -r requirements.txt
-
-# Executar API localmente
-python main.py
-
-# Executar testes
-python test_api.py
-```
-
-### Recomendações de Segurança
-
-1. **Altere as senhas padrão** no arquivo `.env`
-2. **Use HTTPS** em produção
-3. **Configure firewall** para limitar acesso
-4. **Faça backups regulares** do banco
-5. **Monitore logs** regularmente
-
-## 🐛 Troubleshooting
-
-### Problemas Comuns
-
-**Container não inicia:**
-```bash
-# Verificar logs
-docker-compose logs api
-
-# Verificar se a porta está livre
-netstat -tulpn | grep :8000
-```
-
-**Banco não conecta:**
-```bash
-# Verificar se PostgreSQL está rodando
-docker-compose ps postgres
-
-# Verificar logs do PostgreSQL
-docker-compose logs postgres
-```
-
-**Interface não carrega:**
-```bash
-# Verificar se nginx está rodando
-docker-compose ps nginx
-
-# Verificar logs do nginx
-docker-compose logs nginx
-```
-
-### Logs Úteis
+Use Python 3.11 ou 3.12. A demonstração cria um arquivo local `demo.db` com 8 produtos e 60 pedidos. Ele preserva as alterações entre execuções e independe do PostgreSQL e do arquivo `.env`.
 
 ```bash
-# Logs de todos os serviços
-docker-compose logs
-
-# Logs específicos
-docker-compose logs api
-docker-compose logs postgres
-docker-compose logs nginx
-
-# Logs em tempo real
-docker-compose logs -f
+git clone https://github.com/luizfecurado/ProjetoGestaoEstoque.git
+cd ProjetoGestaoEstoque
+python -m venv .venv
 ```
 
-## 📈 Monitoramento
+No PowerShell, execute `.\.venv\Scripts\Activate.ps1`. No Linux ou macOS, use `source .venv/bin/activate`.
 
-### Health Checks
-
-A API inclui endpoint de saúde:
 ```bash
-curl http://localhost:8000/
+python -m pip install -r requirements.txt
+python demo.py
 ```
 
-Resposta esperada:
-```json
-{
-  "message": "API de Gestão de Estoque funcionando!",
-  "status": "online",
-  "database": "online",
-  "version": "1.0.0",
-  "docs": "/docs",
-  "redoc": "/redoc"
-}
-```
+Abra o [painel local](http://127.0.0.1:8000/painel/) ou a [documentação interativa da API](http://127.0.0.1:8000/docs).
 
-### Métricas Importantes
+1. Na visão geral, compare os pedidos dos últimos 7, 14 e 30 dias. O gráfico usa a data local do navegador.
+2. Crie um pedido com duas linhas de um teclado cada. As 18 unidades iniciais passam para 16 e as linhas são consolidadas.
+3. Em **Pedidos**, edite a quantidade para três. O saldo passa para 15. Cancele e confira a volta às 18 unidades.
+4. Em **Produtos**, filtre os itens a repor e exporte o CSV. O arquivo inclui todas as páginas do filtro atual.
 
-- **Total de produtos** no sistema
-- **Produtos em baixo estoque** (< 10 unidades)
-- **Valor total** do estoque
-- **Número de pedidos** realizados
+## Como o estoque permanece consistente
 
-## 🔄 Migração de Dados
+O saldo é atualizado na mesma transação dos itens e do pedido. Antes da baixa, a API soma as quantidades por produto. A atualização condicional só permite reservar o que está disponível. Se um item falhar, o banco desfaz todas as alterações do pedido.
 
-### Do SQLite para PostgreSQL
+| Operação | Resultado |
+| --- | --- |
+| Duas compras disputam a última unidade | Uma reserva é aceita. A outra recebe HTTP 400. |
+| Um produto do pedido não existe | HTTP 404, sem baixa parcial dos demais itens. |
+| Exclusão de produto presente em um pedido | HTTP 409, preservando a referência. |
+| Edição apenas do cliente | Mantém itens e preços registrados. |
+| Substituição dos itens | Recalcula o pedido com os preços atuais. |
+| Cancelamento | Remove o pedido, recompõe o saldo e retira seu valor do gráfico. |
 
-Se você estava usando SQLite anteriormente:
+O valor do estoque é a soma de quantidade disponível × preço de venda atual. O gráfico soma os pedidos existentes pela data de criação. O alerta de reposição considera saldos inferiores a 10 unidades, incluindo produtos esgotados.
 
-1. **Exporte dados do SQLite:**
+## PostgreSQL e Docker Compose
+
+Para testar a pilha completa, configure `POSTGRES_USER`, `POSTGRES_PASSWORD` e `POSTGRES_DB` no seu `.env` local. Consulte [env.example](env.example). O Compose inicia uma base independente da demonstração.
+
 ```bash
-sqlite3 estoque.db ".dump" > backup_sqlite.sql
+docker compose up --build -d
+docker compose ps
+docker compose down
 ```
 
-2. **Converta para PostgreSQL:**
+Acesse [Nginx](http://localhost/), [Swagger](http://localhost:8000/docs) ou [saúde da API](http://localhost:8000/). O volume do PostgreSQL persiste após o comando de parada.
+
+## Testes de integração
+
 ```bash
-# Edite o arquivo backup_sqlite.sql para compatibilidade
-# Remova comandos específicos do SQLite
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
 ```
 
-3. **Importe no PostgreSQL:**
-```bash
-docker-compose exec -T postgres psql -U postgres gestao_estoque < backup_sqlite.sql
-```
+A suíte usa SQLite temporário por padrão. O fluxo do GitHub Actions também executa os testes no PostgreSQL com um schema exclusivo. Para reproduzir essa etapa localmente, defina `TEST_POSTGRES_URL` com uma URL PostgreSQL sem parâmetros, em uma base de testes com permissão de criar schemas.
 
-## 📝 Licença
+## Estrutura e limites
 
-Este projeto está sob a licença MIT.
+- [API](main.py) e [validação](schemas.py)
+- [Transações de estoque](crud.py) e [modelos](models.py)
+- [Interface em HTML, CSS e JavaScript](frontend)
+- [Cenários de integração](tests/test_estoque.py)
 
-## 🤝 Contribuição
+Este é um projeto para estudo e demonstração local. A API não exige autenticação. Use dados fictícios e mantenha o serviço em rede local. Para uso financeiro em produção, a persistência atual em ponto flutuante precisaria de uma migração para valores decimais de precisão fixa.
 
-1. Fork o projeto
-2. Crie uma branch para sua feature
-3. Commit suas mudanças
-4. Push para a branch
-5. Abra um Pull Request
+## Licença
 
-## 📞 Suporte
-
-Para suporte ou dúvidas:
-- Abra uma issue no GitHub
-- Consulte a documentação da API em `/docs`
-- Verifique os logs do sistema
-
----
-
-**Desenvolvido com ❤️ usando FastAPI, PostgreSQL e Docker** 
+MIT

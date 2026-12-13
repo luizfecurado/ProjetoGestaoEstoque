@@ -1,523 +1,418 @@
-// Configuração da API
-const API_BASE_URL = '/api';
+const $ = (s) => document.querySelector(s)
+const api = location.pathname.startsWith("/painel/") ? "" : "/api"
+const money = (n) =>
+  n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
+const esc = (s) =>
+  String(s ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+const sum = (rows, fn) => rows.reduce((n, r) => n + fn(r), 0)
+const button = (action, id, label, cls = "") =>
+  `<button type="button" class="${cls}" data-action="${action}" data-id="${id}">${label}</button>`
+const badge = (n) =>
+  `<span class="badge ${n === 0 ? "empty" : n < 10 ? "warn" : ""}">${n === 0 ? "Esgotado" : n < 10 ? "Repor" : "Normal"}</span>`
+const date = (s) => new Date(/(Z|[+-]\d\d:\d\d)$/.test(s) ? s : s + "Z")
+let products = [],
+  orders = [],
+  filtered = [],
+  page = 0,
+  sales = false,
+  save,
+  loaded = false
 
-// Variáveis globais
-let produtos = [];
-let pedidos = [];
-let itemCounter = 1;
-
-// Funções de navegação
-function showSection(sectionName) {
-    // Esconder todas as seções
-    document.getElementById('dashboard-section').style.display = 'none';
-    document.getElementById('produtos-section').style.display = 'none';
-    document.getElementById('pedidos-section').style.display = 'none';
-    document.getElementById('estoque-section').style.display = 'none';
-    
-    // Mostrar a seção selecionada
-    document.getElementById(sectionName + '-section').style.display = 'block';
-    
-    // Atualizar navegação ativa
-    document.querySelectorAll('.nav-link').forEach(link => link.classList.remove('active'));
-    event.target.classList.add('active');
-    
-    // Carregar dados da seção
-    switch(sectionName) {
-        case 'dashboard':
-            carregarDashboard();
-            break;
-        case 'produtos':
-            carregarProdutos();
-            break;
-        case 'pedidos':
-            carregarPedidos();
-            break;
-        case 'estoque':
-            carregarEstoque();
-            break;
+async function request(url, method = "GET", body) {
+  const res = await fetch(api + url, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  })
+  if (res.status === 204) return
+  const data = await res.json()
+  if (!res.ok)
+    throw Error(
+      typeof data.detail === "string"
+        ? data.detail
+        : "Confira os campos e as quantidades.",
+    )
+  return data
+}
+async function all(url) {
+  const rows = []
+  while (true) {
+    const batch = await request(url + "?limit=100&skip=" + rows.length)
+    rows.push(...batch)
+    if (batch.length < 100) return rows
+  }
+}
+async function load(message = "") {
+  try {
+    ;[products, orders] = await Promise.all([
+      all("/produtos/"),
+      all("/pedidos/"),
+    ])
+    loaded = true
+    $("#notice").className = ""
+    $("#notice").textContent = message
+    render()
+  } catch (error) {
+    $("#notice").className = "error"
+    $("#notice").textContent =
+      "Não foi possível carregar os dados. Recarregue a página para tentar novamente."
+  }
+}
+function dashboard() {
+  const low = products
+    .filter((p) => p.quantidade_estoque < 10)
+    .sort((a, b) => a.quantidade_estoque - b.quantidade_estoque)
+  const stats = [
+    [
+      "Valor em estoque",
+      money(sum(products, (p) => p.preco * p.quantidade_estoque)),
+    ],
+    ["Unidades em estoque", sum(products, (p) => p.quantidade_estoque)],
+    ["Pedidos registrados", orders.length],
+    ["Produtos a repor", low.length],
+  ]
+  $("#cards").innerHTML = stats
+    .map(([label, n]) => `<div class="metric"><p>${label}</p><b>${n}</b></div>`)
+    .join("")
+  $("#alerts").innerHTML =
+    low
+      .slice(0, 4)
+      .map((p) =>
+        button(
+          "edit",
+          p.id,
+          `<span>${esc(p.nome)}</span>${p.quantidade_estoque} un. ${badge(p.quantidade_estoque)}`,
+          "stock",
+        ),
+      )
+      .join("") || '<p class="blank">Nenhuma reposição pendente.</p>'
+  const n = Number($("#days").value)
+  const days = Array.from({ length: n }, (_, i) => {
+    const d = new Date()
+    d.setDate(d.getDate() - n + 1 + i)
+    return { label: d.toLocaleDateString("pt-BR"), value: 0 }
+  })
+  const groups = new Map(days.map((d) => [d.label, d]))
+  for (const order of orders) {
+    const group = groups.get(date(order.dataPedido).toLocaleDateString("pt-BR"))
+    if (group) group.value += order.valorTotalPedido
+  }
+  $("#sum").textContent = money(sum(days, (d) => d.value))
+  const max = Math.max(0.01, ...days.map((d) => d.value))
+  $("#chart").innerHTML = days
+    .map(
+      ({ label, value }, i) => `
+    <div class="bar" tabindex="0" aria-label="${label}, ${money(value)}">
+      <i style="height:${value ? Math.max(2, (value / max) * 95) : 0}%"></i>
+      <small>${(n - 1 - i) % Math.ceil(n / 7) === 0 ? label.slice(0, 5) : ""}</small>
+      <span>${label.slice(0, 5)} · ${money(value)}</span>
+    </div>`,
+    )
+    .join("")
+}
+function render() {
+  const section =
+    location.hash === "#pedidos"
+      ? "pedidos"
+      : location.hash === "#produtos"
+        ? "produtos"
+        : "inicio"
+  sales = section === "pedidos"
+  const home = section === "inicio"
+  document
+    .querySelectorAll("#tabs a")
+    .forEach((a) => a.classList.toggle("active", a.hash === "#" + section))
+  $("h1").textContent = $("#tabs .active").textContent
+  $("#sub").textContent = home
+    ? "Acompanhe os saldos e as vendas da operação."
+    : sales
+      ? "Consulte pedidos ou altere os itens de uma venda."
+      : "Atualize preços e quantidades disponíveis."
+  $("#title").textContent = sales
+    ? "Histórico de pedidos"
+    : "Catálogo de produtos"
+  $("#overview").hidden = !home
+  $("#filter").hidden = sales
+  $("#search").placeholder = sales
+    ? "Buscar cliente ou pedido"
+    : "Nome ou código"
+  $("#sell").disabled =
+    !loaded || !products.some((p) => p.quantidade_estoque > 0)
+  $("#add").disabled = !loaded
+  if (home) dashboard()
+  table()
+}
+function table() {
+  const term = $("#search").value.trim().toLowerCase()
+  const filter = $("#filter").value
+  filtered = (sales ? orders : products).filter((r) => {
+    const n = r.quantidade_estoque
+    const match =
+      sales ||
+      !filter ||
+      (filter === "low" ? n < 10 : filter === "zero" ? n === 0 : n >= 10)
+    return (
+      match &&
+      (
+        "#" +
+        r.id +
+        " " +
+        (sales ? r.cliente : r.nome + " " + (r.descricao || ""))
+      )
+        .toLowerCase()
+        .includes(term)
+    )
+  })
+  page = Math.min(page, Math.max(0, Math.ceil(filtered.length / 10) - 1))
+  const labels = sales
+    ? ["Pedido", "Cliente", "Data", "Unidades", "Total", "Ações"]
+    : ["Produto", "Preço", "Unidades", "Situação", "Ações"]
+  $("thead").innerHTML =
+    "<tr>" + labels.map((t) => "<th>" + t + "</th>").join("") + "</tr>"
+  $("tbody").innerHTML =
+    filtered
+      .slice(page * 10, page * 10 + 10)
+      .map((r) => {
+        const cells = sales
+          ? [
+              "#" + r.id,
+              esc(r.cliente),
+              date(r.dataPedido).toLocaleDateString("pt-BR"),
+              sum(r.itens, (i) => i.quantidade),
+              money(r.valorTotalPedido),
+            ]
+          : [
+              `<b>${esc(r.nome)}</b><small>#${r.id} ${esc(r.descricao)}</small>`,
+              money(r.preco),
+              r.quantidade_estoque,
+              badge(r.quantidade_estoque),
+            ]
+        cells.push(
+          (sales ? button("view", r.id, "Detalhes") : "") +
+            button(sales ? "order" : "edit", r.id, "Editar") +
+            button(
+              sales ? "cancelOrder" : "remove",
+              r.id,
+              sales ? "Cancelar" : "Excluir",
+              "danger",
+            ),
+        )
+        return (
+          "<tr>" + cells.map((c) => "<td>" + c + "</td>").join("") + "</tr>"
+        )
+      })
+      .join("") ||
+    `<tr><td colspan="${labels.length}"><div class="blank">${!products.length ? "Cadastre o primeiro produto para começar." : "Nenhum registro encontrado."}</div></td></tr>`
+  $("#count").textContent = filtered.length
+    ? `${page * 10 + 1}–${Math.min(filtered.length, page * 10 + 10)} de ${filtered.length}`
+    : "0 registros"
+  $("#next").disabled = (page + 1) * 10 >= filtered.length
+  $("#prev").disabled = !page
+  $("#csv").disabled = !filtered.length
+}
+function modal(title, content, fn, label = "Salvar") {
+  save = fn
+  $("dialog h2").textContent = title
+  $("#fields").innerHTML = content
+  $(".error[role=alert]").textContent = ""
+  $("#save").hidden = !fn
+  $("#save").textContent = label
+  $("dialog").showModal()
+}
+function product(p = {}) {
+  modal(
+    p.id ? "Editar produto" : "Novo produto",
+    `
+    <label>Nome<input name="nome" maxlength="100" required value="${esc(p.nome)}"></label>
+    <label>Descrição<input name="descricao" value="${esc(p.descricao)}"></label>
+    <label>Preço unitário (R$)<input type="number" min="0.01" step="0.01" required name="preco" value="${p.preco ?? ""}"></label>
+    <label>Unidades em estoque<input name="quantidade_estoque" type="number" min="0" required value="${p.quantidade_estoque ?? 0}"></label>`,
+    (form) => {
+      const body = Object.fromEntries(form)
+      if (p.id && Number(body.quantidade_estoque) === p.quantidade_estoque)
+        delete body.quantidade_estoque
+      return request("/produtos/" + (p.id || ""), p.id ? "PUT" : "POST", body)
+    },
+  )
+}
+function order(o = {}) {
+  const old = new Map()
+  for (const i of o.itens || [])
+    old.set(i.produto_id, (old.get(i.produto_id) || 0) + i.quantidade)
+  const stock = (p) => p.quantidade_estoque + (old.get(p.id) || 0)
+  const lines = () =>
+    Array.from(document.querySelectorAll(".line"), (el) => ({
+      produto_id: Number(el.querySelector("select").value),
+      quantidade: Number(el.querySelector("input").value),
+    }))
+  function total() {
+    const cents = sum(
+      lines(),
+      (i) =>
+        Math.round(products.find((p) => p.id === i.produto_id).preco * 100) *
+        i.quantidade,
+    )
+    $("#total").textContent = money(cents / 100)
+  }
+  function add(id, q = 1) {
+    const options = products
+      .filter((p) => stock(p) > 0)
+      .map(
+        (p) =>
+          `<option value="${p.id}" ${id === p.id ? "selected" : ""}>${esc(p.nome)} · ${money(p.preco)} · ${stock(p)} un.</option>`,
+      )
+    $("#lines").insertAdjacentHTML(
+      "beforeend",
+      `<div class="line"><select aria-label="Produto">${options.join("")}</select><input aria-label="Quantidade" type="number" min="1" required value="${q}"><button type="button" aria-label="Remover item">×</button></div>`,
+    )
+    $("#lines").lastElementChild.querySelector("button").onclick = (e) => {
+      if ($("#lines").children.length > 1) {
+        e.currentTarget.parentElement.remove()
+        total()
+      }
     }
+    total()
+  }
+  modal(
+    o.id ? "Editar pedido #" + o.id : "Novo pedido",
+    `
+    <label>Cliente<input name="cliente" required maxlength="100" value="${esc(o.cliente)}"></label>
+    <p>Produto e quantidade${o.id ? " · A edição dos itens aplica os preços atuais." : ""}</p>
+    <div id="lines"></div><button type="button" id="another">+ Item</button>
+    <div class="row"><h3>Total</h3><b id="total"></b></div>`,
+    (form) => {
+      const body = { cliente: form.get("cliente") }
+      if (!o.id || JSON.stringify(lines()) !== initial) body.itens = lines()
+      return request("/pedidos/" + (o.id || ""), o.id ? "PUT" : "POST", body)
+    },
+    o.id ? "Salvar alterações" : "Confirmar pedido",
+  )
+  if (o.id) old.forEach((q, id) => add(id, q))
+  else add()
+  const initial = JSON.stringify(lines())
+  $("#another").onclick = () => add()
+  $("#lines").oninput = total
 }
-
-// Funções da API
-async function apiRequest(endpoint, options = {}) {
-    try {
-        const response = await fetch(API_BASE_URL + endpoint, {
-            headers: {
-                'Content-Type': 'application/json',
-                ...options.headers
-            },
-            ...options
-        });
-        
-        if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
-        }
-        
-        return await response.json();
-    } catch (error) {
-        console.error('Erro na requisição:', error);
-        throw error;
-    }
+$("#form").onsubmit = async (e) => {
+  e.preventDefault()
+  if (!save || $("#save").disabled) return
+  $("#save").disabled = true
+  try {
+    await save(new FormData(e.target))
+    $("dialog").close()
+    await load("Alterações salvas.")
+  } catch (err) {
+    $(".error[role=alert]").textContent = err.message
+  } finally {
+    $("#save").disabled = false
+  }
 }
-
-// Dashboard
-async function carregarDashboard() {
-    try {
-        const [produtosData, pedidosData] = await Promise.all([
-            apiRequest('/produtos/'),
-            apiRequest('/pedidos/')
-        ]);
-        
-        produtos = produtosData;
-        pedidos = pedidosData;
-        
-        // Atualizar estatísticas
-        document.getElementById('total-produtos').textContent = produtos.length;
-        document.getElementById('total-pedidos').textContent = pedidos.length;
-        
-        const produtosBaixoEstoque = produtos.filter(p => p.quantidade_estoque < 10).length;
-        document.getElementById('produtos-baixo-estoque').textContent = produtosBaixoEstoque;
-        
-        const valorTotalEstoque = produtos.reduce((total, p) => total + (p.preco * p.quantidade_estoque), 0);
-        document.getElementById('valor-total-estoque').textContent = `R$ ${valorTotalEstoque.toFixed(2)}`;
-        
-        // Listar produtos em baixo estoque
-        const baixoEstoqueList = document.getElementById('baixo-estoque-list');
-        const produtosBaixo = produtos.filter(p => p.quantidade_estoque < 10);
-        baixoEstoqueList.innerHTML = produtosBaixo.length > 0 
-            ? produtosBaixo.map(p => `
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <span>${p.nome}</span>
-                    <span class="badge bg-warning">${p.quantidade_estoque} unidades</span>
-                </div>
-            `).join('')
-            : '<p class="text-muted">Nenhum produto em baixo estoque</p>';
-        
-        // Listar últimos pedidos
-        const ultimosPedidosList = document.getElementById('ultimos-pedidos-list');
-        const ultimosPedidos = pedidos.slice(-5).reverse();
-        ultimosPedidosList.innerHTML = ultimosPedidos.length > 0
-            ? ultimosPedidos.map(p => `
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <div>
-                        <strong>${p.cliente}</strong><br>
-                        <small class="text-muted">${new Date(p.dataPedido).toLocaleDateString()}</small>
-                    </div>
-                    <span class="badge bg-success">R$ ${p.valorTotalPedido.toFixed(2)}</span>
-                </div>
-            `).join('')
-            : '<p class="text-muted">Nenhum pedido encontrado</p>';
-            
-    } catch (error) {
-        console.error('Erro ao carregar dashboard:', error);
-        alert('Erro ao carregar dados do dashboard');
-    }
+$("#cancel").onclick = $("#close").onclick = () => $("dialog").close()
+$("#add").onclick = () => product()
+$("#sell").onclick = () => order()
+$("main").onclick = (e) => {
+  const b = e.target.closest("[data-action]")
+  if (!b) return
+  const { action, id } = b.dataset
+  const item = products.find((p) => p.id === Number(id)),
+    o = orders.find((p) => p.id === Number(id))
+  if (action === "edit") product(item)
+  if (action === "order") order(o)
+  if (action === "view")
+    modal(
+      "Pedido #" + id,
+      `<h3>${esc(o.cliente)}</h3>` +
+        o.itens
+          .map(
+            (i) =>
+              `<div class="row"><span>${i.quantidade} × ${esc(i.nome_produto)}</span><b>${money(i.valor_total_item)}</b></div>`,
+          )
+          .join("") +
+        "<h3>Total " +
+        money(o.valorTotalPedido) +
+        "</h3>",
+    )
+  if (action === "remove")
+    modal(
+      "Excluir produto?",
+      `<p>${esc(item.nome)} será removido do catálogo.</p>`,
+      () => request("/produtos/" + id, "DELETE"),
+      "Excluir",
+    )
+  if (action === "cancelOrder")
+    modal(
+      "Cancelar pedido?",
+      `<p>Os itens do pedido #${id} voltarão ao estoque e o pedido será excluído.</p>`,
+      () => request("/pedidos/" + id, "DELETE"),
+      "Cancelar pedido",
+    )
 }
-
-// Produtos
-async function carregarProdutos() {
-    try {
-        produtos = await apiRequest('/produtos/');
-        const tbody = document.getElementById('produtos-table');
-        
-        tbody.innerHTML = produtos.map(produto => `
-            <tr>
-                <td>${produto.id}</td>
-                <td>${produto.nome}</td>
-                <td>${produto.descricao || '-'}</td>
-                <td>R$ ${produto.preco.toFixed(2)}</td>
-                <td>${produto.quantidade_estoque}</td>
-                <td>
-                    <span class="badge ${produto.quantidade_estoque > 10 ? 'bg-success' : 'bg-warning'} status-badge">
-                        ${produto.quantidade_estoque > 10 ? 'Em Estoque' : 'Baixo Estoque'}
-                    </span>
-                </td>
-                <td>
-                    <button class="btn btn-sm btn-outline-primary" onclick="editarProduto(${produto.id})">
-                        <i class="fas fa-edit"></i>
-                    </button>
-                    <button class="btn btn-sm btn-outline-danger" onclick="excluirProduto(${produto.id})">
-                        <i class="fas fa-trash"></i>
-                    </button>
-                </td>
-            </tr>
-        `).join('');
-        
-    } catch (error) {
-        console.error('Erro ao carregar produtos:', error);
-        alert('Erro ao carregar produtos');
-    }
+function reset() {
+  page = 0
+  $("#search").value = ""
+  $("#filter").value = ""
+  render()
 }
-
-function showProdutoModal(produtoId = null) {
-    const modal = new bootstrap.Modal(document.getElementById('produtoModal'));
-    const title = document.getElementById('produtoModalTitle');
-    const form = document.getElementById('produtoForm');
-    
-    if (produtoId) {
-        const produto = produtos.find(p => p.id === produtoId);
-        title.textContent = 'Editar Produto';
-        document.getElementById('produtoNome').value = produto.nome;
-        document.getElementById('produtoDescricao').value = produto.descricao || '';
-        document.getElementById('produtoPreco').value = produto.preco;
-        document.getElementById('produtoEstoque').value = produto.quantidade_estoque;
-        form.dataset.produtoId = produtoId;
-    } else {
-        title.textContent = 'Novo Produto';
-        form.reset();
-        delete form.dataset.produtoId;
-    }
-    
-    modal.show();
+window.onhashchange = reset
+$("#low").onclick = () => {
+  $("#filter").value = "low"
+  $("#search").value = ""
+  page = 0
+  table()
+  $(".list").scrollIntoView()
 }
-
-async function salvarProduto() {
-    const form = document.getElementById('produtoForm');
-    const produtoId = form.dataset.produtoId;
-    
-    const produtoData = {
-        nome: document.getElementById('produtoNome').value,
-        descricao: document.getElementById('produtoDescricao').value,
-        preco: parseFloat(document.getElementById('produtoPreco').value),
-        quantidade_estoque: parseInt(document.getElementById('produtoEstoque').value)
-    };
-    
-    try {
-        if (produtoId) {
-            await apiRequest(`/produtos/${produtoId}`, {
-                method: 'PUT',
-                body: JSON.stringify(produtoData)
-            });
-        } else {
-            await apiRequest('/produtos/', {
-                method: 'POST',
-                body: JSON.stringify(produtoData)
-            });
-        }
-        
-        bootstrap.Modal.getInstance(document.getElementById('produtoModal')).hide();
-        carregarProdutos();
-        carregarDashboard();
-        alert(produtoId ? 'Produto atualizado com sucesso!' : 'Produto criado com sucesso!');
-        
-    } catch (error) {
-        console.error('Erro ao salvar produto:', error);
-        alert('Erro ao salvar produto');
-    }
+$("#days").onchange = dashboard
+$("#prev").onclick = () => {
+  page--
+  table()
 }
-
-async function excluirProduto(produtoId) {
-    if (!confirm('Tem certeza que deseja excluir este produto?')) return;
-    
-    try {
-        await apiRequest(`/produtos/${produtoId}`, { method: 'DELETE' });
-        carregarProdutos();
-        carregarDashboard();
-        alert('Produto excluído com sucesso!');
-    } catch (error) {
-        console.error('Erro ao excluir produto:', error);
-        alert('Erro ao excluir produto');
-    }
+$("#next").onclick = () => {
+  page++
+  table()
 }
-
-function editarProduto(produtoId) {
-    showProdutoModal(produtoId);
+$("#search").oninput = $("#filter").onchange = () => {
+  page = 0
+  table()
 }
-
-// Pedidos
-async function carregarPedidos() {
-    try {
-        pedidos = await apiRequest('/pedidos/');
-        const tbody = document.getElementById('pedidos-table');
-        
-        tbody.innerHTML = pedidos.map(pedido => `
-            <tr>
-                <td>${pedido.id}</td>
-                <td>${pedido.cliente}</td>
-                <td>R$ ${pedido.valorTotalPedido.toFixed(2)}</td>
-                <td>${new Date(pedido.dataPedido).toLocaleDateString()}</td>
-                <td>${pedido.itens.length} itens</td>
-                <td>
-                    <button class="btn btn-sm btn-outline-info" onclick="verPedido(${pedido.id})">
-                        <i class="fas fa-eye"></i>
-                    </button>
-                    <button class="btn btn-sm btn-outline-danger" onclick="excluirPedido(${pedido.id})">
-                        <i class="fas fa-trash"></i>
-                    </button>
-                </td>
-            </tr>
-        `).join('');
-        
-    } catch (error) {
-        console.error('Erro ao carregar pedidos:', error);
-        alert('Erro ao carregar pedidos');
-    }
+$("#csv").onclick = () => {
+  const rows = sales
+    ? [
+        ["Pedido", "Cliente", "Data", "Total"],
+        ...filtered.map((o) => [
+          o.id,
+          o.cliente,
+          o.dataPedido,
+          o.valorTotalPedido.toFixed(2).replace(".", ","),
+        ]),
+      ]
+    : [
+        ["ID", "Nome", "Descrição", "Preço", "Estoque"],
+        ...filtered.map((p) => [
+          p.id,
+          p.nome,
+          p.descricao,
+          p.preco.toFixed(2).replace(".", ","),
+          p.quantidade_estoque,
+        ]),
+      ]
+  const cell = (v) =>
+    '"' +
+    String(v ?? "")
+      .replace(/^\s*[=+@-]/, "'$&")
+      .replaceAll('"', '""') +
+    '"'
+  const csv = rows.map((r) => r.map(cell).join(";")).join("\r\n")
+  const a = document.createElement("a")
+  a.href = URL.createObjectURL(
+    new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }),
+  )
+  a.download = sales ? "pedidos.csv" : "produtos.csv"
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 }
-
-function showPedidoModal() {
-    const modal = new bootstrap.Modal(document.getElementById('pedidoModal'));
-    carregarProdutosParaSelect();
-    modal.show();
-}
-
-function carregarProdutosParaSelect() {
-    const selects = document.querySelectorAll('[id^="itemProduto"]');
-    selects.forEach(select => {
-        select.innerHTML = '<option value="">Selecione um produto</option>' +
-            produtos.map(p => `<option value="${p.id}" data-preco="${p.preco}">${p.nome} - R$ ${p.preco.toFixed(2)}</option>`).join('');
-    });
-}
-
-function adicionarItem() {
-    itemCounter++;
-    const itemHtml = `
-        <div class="row mb-2" id="item${itemCounter}">
-            <div class="col-md-4">
-                <select class="form-select" id="itemProduto${itemCounter}" onchange="atualizarPreco(${itemCounter})">
-                    <option value="">Selecione um produto</option>
-                    ${produtos.map(p => `<option value="${p.id}" data-preco="${p.preco}">${p.nome} - R$ ${p.preco.toFixed(2)}</option>`).join('')}
-                </select>
-            </div>
-            <div class="col-md-2">
-                <input type="number" class="form-control" id="itemQuantidade${itemCounter}" placeholder="Qtd" min="1" onchange="calcularItem(${itemCounter})">
-            </div>
-            <div class="col-md-2">
-                <input type="number" class="form-control" id="itemPreco${itemCounter}" placeholder="Preço" readonly>
-            </div>
-            <div class="col-md-2">
-                <input type="number" class="form-control" id="itemTotal${itemCounter}" placeholder="Total" readonly>
-            </div>
-            <div class="col-md-2">
-                <button type="button" class="btn btn-danger btn-sm" onclick="removerItem(${itemCounter})">
-                    <i class="fas fa-trash"></i>
-                </button>
-            </div>
-        </div>
-    `;
-    document.getElementById('pedidoItens').insertAdjacentHTML('beforeend', itemHtml);
-}
-
-function removerItem(itemId) {
-    const item = document.getElementById(`item${itemId}`);
-    if (item) {
-        item.remove();
-        calcularTotalPedido();
-    }
-}
-
-function atualizarPreco(itemId) {
-    const select = document.getElementById(`itemProduto${itemId}`);
-    const precoInput = document.getElementById(`itemPreco${itemId}`);
-    const quantidadeInput = document.getElementById(`itemQuantidade${itemId}`);
-    
-    if (select.value) {
-        const option = select.options[select.selectedIndex];
-        const preco = parseFloat(option.dataset.preco);
-        precoInput.value = preco.toFixed(2);
-        
-        if (quantidadeInput.value) {
-            calcularItem(itemId);
-        }
-    } else {
-        precoInput.value = '';
-        document.getElementById(`itemTotal${itemId}`).value = '';
-    }
-}
-
-function calcularItem(itemId) {
-    const preco = parseFloat(document.getElementById(`itemPreco${itemId}`).value) || 0;
-    const quantidade = parseInt(document.getElementById(`itemQuantidade${itemId}`).value) || 0;
-    const total = preco * quantidade;
-    
-    document.getElementById(`itemTotal${itemId}`).value = total.toFixed(2);
-    calcularTotalPedido();
-}
-
-function calcularTotalPedido() {
-    let total = 0;
-    const items = document.querySelectorAll('[id^="itemTotal"]');
-    
-    items.forEach(item => {
-        if (item.value) {
-            total += parseFloat(item.value);
-        }
-    });
-    
-    document.getElementById('pedidoTotal').textContent = total.toFixed(2);
-}
-
-async function salvarPedido() {
-    const cliente = document.getElementById('pedidoCliente').value;
-    const items = [];
-    
-    // Coletar itens do pedido
-    const itemRows = document.querySelectorAll('[id^="item"]');
-    for (let i = 1; i <= itemCounter; i++) {
-        const produtoId = document.getElementById(`itemProduto${i}`);
-        const quantidade = document.getElementById(`itemQuantidade${i}`);
-        
-        if (produtoId && produtoId.value && quantidade && quantidade.value) {
-            items.push({
-                produtoId: parseInt(produtoId.value),
-                quantidade: parseInt(quantidade.value)
-            });
-        }
-    }
-    
-    if (!cliente || items.length === 0) {
-        alert('Preencha o cliente e pelo menos um item');
-        return;
-    }
-    
-    const pedidoData = {
-        cliente: cliente,
-        itens: items
-    };
-    
-    try {
-        await apiRequest('/pedidos/', {
-            method: 'POST',
-            body: JSON.stringify(pedidoData)
-        });
-        
-        bootstrap.Modal.getInstance(document.getElementById('pedidoModal')).hide();
-        carregarPedidos();
-        carregarDashboard();
-        alert('Pedido criado com sucesso!');
-        
-        // Resetar formulário
-        document.getElementById('pedidoForm').reset();
-        document.getElementById('pedidoItens').innerHTML = `
-            <div class="row mb-2">
-                <div class="col-md-4">
-                    <select class="form-select" id="itemProduto1" onchange="atualizarPreco(1)">
-                        <option value="">Selecione um produto</option>
-                    </select>
-                </div>
-                <div class="col-md-2">
-                    <input type="number" class="form-control" id="itemQuantidade1" placeholder="Qtd" min="1" onchange="calcularItem(1)">
-                </div>
-                <div class="col-md-2">
-                    <input type="number" class="form-control" id="itemPreco1" placeholder="Preço" readonly>
-                </div>
-                <div class="col-md-2">
-                    <input type="number" class="form-control" id="itemTotal1" placeholder="Total" readonly>
-                </div>
-                <div class="col-md-2">
-                    <button type="button" class="btn btn-danger btn-sm" onclick="removerItem(1)">
-                        <i class="fas fa-trash"></i>
-                    </button>
-                </div>
-            </div>
-        `;
-        itemCounter = 1;
-        carregarProdutosParaSelect();
-        
-    } catch (error) {
-        console.error('Erro ao salvar pedido:', error);
-        alert('Erro ao salvar pedido');
-    }
-}
-
-async function excluirPedido(pedidoId) {
-    if (!confirm('Tem certeza que deseja excluir este pedido?')) return;
-    
-    try {
-        await apiRequest(`/pedidos/${pedidoId}`, { method: 'DELETE' });
-        carregarPedidos();
-        carregarDashboard();
-        alert('Pedido excluído com sucesso!');
-    } catch (error) {
-        console.error('Erro ao excluir pedido:', error);
-        alert('Erro ao excluir pedido');
-    }
-}
-
-function verPedido(pedidoId) {
-    const pedido = pedidos.find(p => p.id === pedidoId);
-    if (pedido) {
-        const itens = pedido.itens.map(item => 
-            `${item.nome_produto} - ${item.quantidade}x R$ ${item.preco_unitario.toFixed(2)} = R$ ${item.valor_total_item.toFixed(2)}`
-        ).join('\n');
-        
-        alert(`Pedido #${pedido.id}\nCliente: ${pedido.cliente}\nData: ${new Date(pedido.dataPedido).toLocaleDateString()}\n\nItens:\n${itens}\n\nTotal: R$ ${pedido.valorTotalPedido.toFixed(2)}`);
-    }
-}
-
-// Estoque
-async function carregarEstoque() {
-    try {
-        produtos = await apiRequest('/produtos/');
-        const tbody = document.getElementById('estoque-table');
-        
-        tbody.innerHTML = produtos.map(produto => {
-            const valorTotal = produto.preco * produto.quantidade_estoque;
-            const status = produto.quantidade_estoque > 10 ? 'Em Estoque' : 
-                          produto.quantidade_estoque > 0 ? 'Baixo Estoque' : 'Sem Estoque';
-            const statusClass = produto.quantidade_estoque > 10 ? 'bg-success' : 
-                               produto.quantidade_estoque > 0 ? 'bg-warning' : 'bg-danger';
-            
-            return `
-                <tr>
-                    <td>${produto.nome}</td>
-                    <td>${produto.quantidade_estoque}</td>
-                    <td>R$ ${produto.preco.toFixed(2)}</td>
-                    <td>R$ ${valorTotal.toFixed(2)}</td>
-                    <td>
-                        <span class="badge ${statusClass} status-badge">${status}</span>
-                    </td>
-                    <td>
-                        <button class="btn btn-sm btn-outline-primary" onclick="ajustarEstoque(${produto.id})">
-                            <i class="fas fa-edit"></i> Ajustar
-                        </button>
-                    </td>
-                </tr>
-            `;
-        }).join('');
-        
-    } catch (error) {
-        console.error('Erro ao carregar estoque:', error);
-        alert('Erro ao carregar estoque');
-    }
-}
-
-function ajustarEstoque(produtoId) {
-    const produto = produtos.find(p => p.id === produtoId);
-    const novaQuantidade = prompt(`Ajustar estoque de "${produto.nome}"\nQuantidade atual: ${produto.quantidade_estoque}\nNova quantidade:`, produto.quantidade_estoque);
-    
-    if (novaQuantidade !== null && !isNaN(novaQuantidade)) {
-        const quantidade = parseInt(novaQuantidade);
-        if (quantidade >= 0) {
-            atualizarEstoqueProduto(produtoId, quantidade);
-        } else {
-            alert('A quantidade deve ser maior ou igual a zero');
-        }
-    }
-}
-
-async function atualizarEstoqueProduto(produtoId, novaQuantidade) {
-    try {
-        const produto = produtos.find(p => p.id === produtoId);
-        await apiRequest(`/produtos/${produtoId}`, {
-            method: 'PUT',
-            body: JSON.stringify({
-                nome: produto.nome,
-                descricao: produto.descricao,
-                preco: produto.preco,
-                quantidade_estoque: novaQuantidade
-            })
-        });
-        
-        carregarEstoque();
-        carregarDashboard();
-        alert('Estoque atualizado com sucesso!');
-    } catch (error) {
-        console.error('Erro ao atualizar estoque:', error);
-        alert('Erro ao atualizar estoque');
-    }
-}
-
-// Inicialização
-document.addEventListener('DOMContentLoaded', function() {
-    carregarDashboard();
-}); 
+render()
+load()

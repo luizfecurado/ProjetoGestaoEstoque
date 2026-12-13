@@ -78,4 +78,5 @@ test_*.py
 tests/
 
 # Arquivos de exemplo
-env.example 
+env.example
+.env

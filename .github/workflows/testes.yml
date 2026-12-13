@@ -1,0 +1,33 @@
+name: Testes
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  integracao:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: 'requirements*.txt'
+      - run: python -m pip install -r requirements-dev.txt
+      - run: node --check frontend/script.js
+      - name: SQLite
+        run: python -m pytest -q
+      - name: PostgreSQL
+        env:
+          TEST_POSTGRES_URL: postgresql://postgres:local_ci@127.0.0.1:5432/postgres
+        run: python -m pytest -q

@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   # Serviço do PostgreSQL
   postgres:
@@ -60,4 +58,4 @@ volumes:
 
 networks:
   gestao_estoque_network:
-    driver: bridge 
+    driver: bridge

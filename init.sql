@@ -5,7 +5,7 @@
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- Comentário sobre o banco
-COMMENT ON DATABASE gestao_estoque IS 'Banco de dados para API de Gestão de Estoque';
+-- O nome do banco é definido por POSTGRES_DB.
 
 -- Verificar se as tabelas já existem (serão criadas pelo SQLAlchemy)
--- Este script serve principalmente para configurações iniciais 
+-- Este script serve principalmente para configurações iniciais

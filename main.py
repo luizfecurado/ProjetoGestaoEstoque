@@ -1,4 +1,6 @@
-from fastapi import FastAPI, Depends, HTTPException, status
+from pathlib import Path
+from fastapi.staticfiles import StaticFiles
+from fastapi import FastAPI, Depends, HTTPException, status, Query
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from typing import List
@@ -39,13 +41,13 @@ def criar_produto(produto: schemas.ProdutoCreate, db: Session = Depends(get_db))
     - **nome**: Nome do produto (obrigatório)
     - **descricao**: Descrição do produto (opcional)
     - **preco**: Preço unitário (deve ser maior que zero)
-    - **quantidadeEstoque**: Quantidade inicial em estoque (deve ser zero ou maior)
+    - **quantidade_estoque**: Quantidade inicial em estoque (deve ser zero ou maior)
     """
     return crud.ProdutoCRUD.criar_produto(db=db, produto=produto)
 
 @app.get("/produtos/", response_model=List[schemas.Produto], 
          summary="Listar Produtos", description="Retorna lista de todos os produtos")
-def listar_produtos(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
+def listar_produtos(skip: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=500), db: Session = Depends(get_db)):
     """
     Lista todos os produtos com paginação:
     
@@ -103,7 +105,7 @@ def criar_pedido(pedido: schemas.PedidoCreate, db: Session = Depends(get_db)):
     
     - **cliente**: Nome do cliente (obrigatório)
     - **itens**: Lista de itens do pedido (deve ter pelo menos um item)
-        - **produtoId**: ID do produto
+        - **produto_id**: ID do produto
         - **quantidade**: Quantidade do item (deve ser maior que zero)
     
     O sistema automaticamente:
@@ -112,14 +114,11 @@ def criar_pedido(pedido: schemas.PedidoCreate, db: Session = Depends(get_db)):
     - Calcula os valores totais
     - Atualiza o estoque dos produtos
     """
-    try:
-        return crud.PedidoCRUD.criar_pedido(db=db, pedido=pedido)
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Erro interno: {str(e)}")
+    return crud.PedidoCRUD.criar_pedido(db=db, pedido=pedido)
 
 @app.get("/pedidos/", response_model=List[schemas.Pedido],
          summary="Listar Pedidos", description="Retorna lista de todos os pedidos")
-def listar_pedidos(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
+def listar_pedidos(skip: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=500), db: Session = Depends(get_db)):
     """
     Lista todos os pedidos com paginação:
     
@@ -194,18 +193,8 @@ def status_api():
         "redoc": "/redoc"
     }
 
-# Tratamento de erros personalizado
-@app.exception_handler(404)
-async def not_found_handler(request, exc):
-    return {"detail": "Recurso não encontrado"}
-
-@app.exception_handler(400)
-async def bad_request_handler(request, exc):
-    return {"detail": str(exc.detail)}
-
-@app.exception_handler(500)
-async def internal_error_handler(request, exc):
-    return {"detail": "Erro interno do servidor"}
+# Mesma interface no Uvicorn local e no Nginx do Docker.
+app.mount("/painel", StaticFiles(directory=Path(__file__).parent / "frontend", html=True), name="painel")
 
 if __name__ == "__main__":
     import uvicorn
@@ -214,4 +203,4 @@ if __name__ == "__main__":
         host=settings.HOST, 
         port=settings.PORT,
         reload=settings.DEBUG
-    ) 
+    )
